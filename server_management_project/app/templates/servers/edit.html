@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Server - PulseGuard ITSM{% endblock %}
+{% block page_title %}Edit Server Configuration{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0" style="max-width: 800px;">
+    <!-- Breadcrumb & Title -->
+    <div class="mb-4">
+        <a href="{{ url_for('servers.detail', server_id=server.id) }}" class="text-decoration-none small text-muted">&larr; Back to Server Details</a>
+        <h4 class="fw-bold mt-2 mb-1">Edit Server: {{ server.server_name }}</h4>
+        <p class="text-muted small mb-0">Update metadata and monitoring status.</p>
+    </div>
+
+    <!-- Edit Form Card -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom">
+            <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-pencil-square text-primary me-2"></i>Server Attributes</h6>
+        </div>
+        <div class="card-body p-4">
+            <form method="POST" action="{{ url_for('servers.edit', server_id=server.id) }}">
+                <div class="row g-3">
+                    <!-- Server Name -->
+                    <div class="col-md-6">
+                        <label for="server_name" class="form-label small fw-semibold text-secondary">Server Hostname <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="server_name" name="server_name" required value="{{ server.server_name }}">
+                    </div>
+
+                    <!-- IP Address -->
+                    <div class="col-md-6">
+                        <label for="ip_address" class="form-label small fw-semibold text-secondary">IP Address <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control font-monospace" id="ip_address" name="ip_address" required value="{{ server.ip_address }}">
+                    </div>
+
+                    <!-- Environment -->
+                    <div class="col-md-6">
+                        <label for="environment" class="form-label small fw-semibold text-secondary">Environment <span class="text-danger">*</span></label>
+                        <select class="form-select" id="environment" name="environment" required>
+                            <option value="Production" {% if server.environment == 'Production' %}selected{% endif %}>Production</option>
+                            <option value="Testing" {% if server.environment == 'Testing' %}selected{% endif %}>Testing</option>
+                            <option value="Development" {% if server.environment == 'Development' %}selected{% endif %}>Development</option>
+                        </select>
+                    </div>
+
+                    <!-- Monitoring Status -->
+                    <div class="col-md-6">
+                        <label for="monitoring_status" class="form-label small fw-semibold text-secondary">Monitoring Status <span class="text-danger">*</span></label>
+                        <select class="form-select" id="monitoring_status" name="monitoring_status" required>
+                            <option value="Active" {% if server.monitoring_status == 'Active' %}selected{% endif %}>Active (Receiving metrics)</option>
+                            <option value="Inactive" {% if server.monitoring_status == 'Inactive' %}selected{% endif %}>Inactive (Paused)</option>
+                            <option value="Maintenance" {% if server.monitoring_status == 'Maintenance' %}selected{% endif %}>Maintenance (Suppress alerts)</option>
+                        </select>
+                    </div>
+
+                    <!-- Operating System -->
+                    <div class="col-12">
+                        <label for="os" class="form-label small fw-semibold text-secondary">Operating System</label>
+                        <input type="text" class="form-control" id="os" name="os" value="{{ server.os }}">
+                    </div>
+
+                    <!-- Description -->
+                    <div class="col-12">
+                        <label for="description" class="form-label small fw-semibold text-secondary">Description</label>
+                        <textarea class="form-control" id="description" name="description" rows="3">{{ server.description }}</textarea>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a href="{{ url_for('servers.detail', server_id=server.id) }}" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                        <i class="bi bi-save me-1"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

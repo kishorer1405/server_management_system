@@ -1,0 +1,14 @@
+[Unit]
+Description=PulseGuard Server Health Monitoring Agent
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/pulseguard-agent
+ExecStart=/usr/bin/python3 /opt/pulseguard-agent/agent.py --config /opt/pulseguard-agent/config.json
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

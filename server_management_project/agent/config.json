@@ -1,0 +1,5 @@
+{
+  "server_url": "http://127.0.0.1:5000/api/v1/metrics",
+  "token": "5c1ecdeb7b76c02f5db2f393c3bf50dcb5b1aa5379aa9afb00e8d6d8239c7d07",
+  "interval_seconds": 30
+}

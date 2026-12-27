@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block title %}Alert Management Console - PulseGuard ITSM{% endblock %}
+{% block page_title %}Alert Management Console{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+        <div>
+            <h4 class="fw-bold mb-1">Infrastructure Alerts Console</h4>
+            <p class="text-muted small mb-0">Automated threshold violations, offline heartbeats, and recovery lifecycle events.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1" onclick="location.reload();">
+                <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+        </div>
+    </div>
+
+    <!-- Alert Counters Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="stat-label text-danger">Active Critical</div>
+                        <div class="stat-value text-danger">{{ counts.active_critical }}</div>
+                        <span class="text-muted small">Requires immediate action</span>
+                    </div>
+                    <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-bell-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="stat-label text-warning">Active Warning</div>
+                        <div class="stat-value text-warning">{{ counts.active_warnings }}</div>
+                        <span class="text-muted small">Approaching threshold limits</span>
+                    </div>
+                    <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="stat-label text-primary">Acknowledged</div>
+                        <div class="stat-value text-primary">{{ counts.total_acknowledged }}</div>
+                        <span class="text-muted small">Under technician review</span>
+                    </div>
+                    <div class="stat-icon bg-info bg-opacity-10 text-info">
+                        <i class="bi bi-eye-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <div class="stat-label text-success">Recovered / Resolved</div>
+                        <div class="stat-value text-success">{{ counts.total_resolved }}</div>
+                        <span class="text-muted small">Normalized or closed</span>
+                    </div>
+                    <div class="stat-icon bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-check-circle-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar Card -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body py-3">
+            <form method="GET" action="{{ url_for('alerts.index') }}" class="row g-2 align-items-center">
+                <div class="col-md-3">
+                    <div class="input-group input-group-sm">
+                        <label class="input-group-text bg-white text-muted">Status</label>
+                        <select name="status" class="form-select" onchange="this.form.submit()">
+                            <option value="Active" {% if selected_status == 'Active' %}selected{% endif %}>Active Only</option>
+                            <option value="Acknowledged" {% if selected_status == 'Acknowledged' %}selected{% endif %}>Acknowledged</option>
+                            <option value="Resolved" {% if selected_status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                            <option value="All" {% if selected_status == 'All' %}selected{% endif %}>All Statuses</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="input-group input-group-sm">
+                        <label class="input-group-text bg-white text-muted">Severity</label>
+                        <select name="severity" class="form-select" onchange="this.form.submit()">
+                            <option value="All" {% if selected_severity == 'All' %}selected{% endif %}>All Severities</option>
+                            <option value="Critical" {% if selected_severity == 'Critical' %}selected{% endif %}>Critical Only</option>
+                            <option value="Warning" {% if selected_severity == 'Warning' %}selected{% endif %}>Warning Only</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="input-group input-group-sm">
+                        <label class="input-group-text bg-white text-muted">Server</label>
+                        <select name="server_id" class="form-select" onchange="this.form.submit()">
+                            <option value="All" {% if selected_server == 'All' %}selected{% endif %}>All Monitored Servers</option>
+                            {% for s in servers %}
+                            <option value="{{ s.id }}" {% if selected_server|string == s.id|string %}selected{% endif %}>{{ s.server_name }} ({{ s.ip_address }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-secondary btn-sm w-100">Apply</button>
+                    {% if selected_status != 'Active' or selected_severity != 'All' or selected_server != 'All' %}
+                    <a href="{{ url_for('alerts.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Alerts Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+            <div class="fw-semibold text-dark d-flex align-items-center gap-2">
+                <i class="bi bi-bell-fill text-warning"></i>
+                <span>Alert Records</span>
+                <span class="badge bg-secondary rounded-pill ms-2">{{ alerts|length }}</span>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Alert ID</th>
+                        <th>Severity</th>
+                        <th>Server</th>
+                        <th>Metric</th>
+                        <th>Reading / Limit</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for a in alerts %}
+                    <tr class="{% if a.status == 'Resolved' %}opacity-75 bg-light{% endif %}">
+                        <td class="fw-bold font-monospace text-muted small">#{{ a.id }}</td>
+                        <td>
+                            {% if a.severity == 'Critical' %}
+                                <span class="badge badge-critical"><i class="bi bi-exclamation-octagon-fill me-1"></i>Critical</span>
+                            {% else %}
+                                <span class="badge badge-warning"><i class="bi bi-exclamation-triangle-fill me-1"></i>Warning</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="fw-bold"><a href="{{ url_for('servers.detail', server_id=a.server_id) }}" class="text-decoration-none text-dark">{{ a.server_name }}</a></div>
+                            <small class="text-muted font-monospace">{{ a.ip_address }}</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border">{{ a.metric_type }}</span>
+                        </td>
+                        <td>
+                            {% if a.current_value is not none and a.threshold_value is not none %}
+                                <span class="fw-bold {% if a.severity == 'Critical' %}text-danger{% else %}text-warning-emphasis{% endif %}">{{ '%.1f'|format(a.current_value) }}%</span>
+                                <span class="text-muted small">/ {{ '%.1f'|format(a.threshold_value) }}%</span>
+                            {% elif a.metric_type == 'AVAILABILITY' %}
+                                <span class="text-danger small fw-semibold">Heartbeat Lost</span>
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="small text-dark text-truncate" style="max-width: 320px;" title="{{ a.description }}">
+                                {{ a.description }}
+                            </div>
+                        </td>
+                        <td>
+                            {% if a.status == 'Active' %}
+                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25">Active</span>
+                            {% elif a.status == 'Acknowledged' %}
+                                <span class="badge bg-info bg-opacity-10 text-primary border border-primary border-opacity-25">Acknowledged</span>
+                            {% else %}
+                                <span class="badge badge-resolved">Resolved</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-muted small">{{ a.created_at|time_ago }}</td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1">
+                                {% if a.status == 'Active' %}
+                                <form method="POST" action="{{ url_for('alerts.acknowledge', alert_id=a.id) }}" class="d-inline">
+                                    <button type="submit" class="btn btn-outline-primary btn-sm" title="Acknowledge Alert">
+                                        <i class="bi bi-check2"></i> Ack
+                                    </button>
+                                </form>
+                                {% endif %}
+                                {% if a.status != 'Resolved' %}
+                                <form method="POST" action="{{ url_for('alerts.resolve', alert_id=a.id) }}" class="d-inline">
+                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Manually Resolve Alert">
+                                        <i class="bi bi-check-all"></i> Resolve
+                                    </button>
+                                </form>
+                                {% else %}
+                                <span class="text-success small" title="Resolved at {{ a.resolved_at }}"><i class="bi bi-shield-check"></i> Closed</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-shield-check text-success fs-1 d-block mb-2"></i>
+                            <h5>No Alerts Found</h5>
+                            <p class="small mb-0">No active or historical alerts match the current filter selection.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

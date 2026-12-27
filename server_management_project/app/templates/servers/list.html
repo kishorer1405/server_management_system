@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Server Management - PulseGuard ITSM{% endblock %}
+{% block page_title %}Server Infrastructure Inventory{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Action Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+        <div>
+            <h4 class="fw-bold mb-1">Registered Monitored Servers</h4>
+            <p class="text-muted small mb-0">Overview of Linux instances transmitting health metrics via the PulseGuard Agent.</p>
+        </div>
+        {% if current_user.is_admin %}
+        <a href="{{ url_for('servers.create') }}" class="btn btn-primary btn-sm d-flex align-items-center gap-2 shadow-sm">
+            <i class="bi bi-plus-circle-fill"></i>
+            <span>Register New Server</span>
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Filters & Search Toolbar -->
+    <div class="card mb-4 border-0 shadow-sm">
+        <div class="card-body py-3">
+            <form method="GET" action="{{ url_for('servers.index') }}" class="row g-2 align-items-center">
+                <div class="col-md-5">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input type="text" name="q" class="form-control border-start-0" placeholder="Search by hostname, IP address, or notes..." value="{{ search_query }}">
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="input-group">
+                        <label class="input-group-text bg-white text-muted"><i class="bi bi-funnel me-1"></i> Environment</label>
+                        <select name="environment" class="form-select" onchange="this.form.submit()">
+                            <option value="All" {% if selected_env == 'All' %}selected{% endif %}>All Environments</option>
+                            <option value="Production" {% if selected_env == 'Production' %}selected{% endif %}>Production</option>
+                            <option value="Testing" {% if selected_env == 'Testing' %}selected{% endif %}>Testing</option>
+                            <option value="Development" {% if selected_env == 'Development' %}selected{% endif %}>Development</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-secondary btn-sm w-100">Filter</button>
+                    {% if search_query or selected_env != 'All' %}
+                    <a href="{{ url_for('servers.index') }}" class="btn btn-outline-secondary btn-sm">Clear</a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Servers Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+            <div class="fw-semibold text-dark d-flex align-items-center gap-2">
+                <i class="bi bi-hdd-network-fill text-primary"></i>
+                <span>Monitored Nodes</span>
+                <span class="badge bg-secondary rounded-pill ms-2">{{ servers|length }}</span>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Server Details</th>
+                        <th>IP Address</th>
+                        <th>Environment</th>
+                        <th>Status</th>
+                        <th>Health Status</th>
+                        <th>Latest Metrics</th>
+                        <th>Last Heartbeat</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for server in servers %}
+                    <tr class="{% if not server.is_active %}opacity-75 bg-light{% endif %}">
+                        <td>
+                            <div class="fw-bold">
+                                <a href="{{ url_for('servers.detail', server_id=server.id) }}" class="text-decoration-none text-dark hover-primary">
+                                    {{ server.server_name }}
+                                </a>
+                            </div>
+                            <div class="text-muted small text-truncate" style="max-width: 220px;">
+                                {{ server.description or server.os }}
+                            </div>
+                        </td>
+                        <td>
+                            <span class="font-monospace fw-medium text-dark">{{ server.ip_address }}</span>
+                        </td>
+                        <td>
+                            <span class="badge {% if server.environment == 'Production' %}bg-primary{% elif server.environment == 'Testing' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ server.environment }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if not server.is_active or server.monitoring_status == 'Inactive' %}
+                                <span class="badge badge-inactive">Inactive</span>
+                            {% elif server.monitoring_status == 'Maintenance' %}
+                                <span class="badge bg-warning text-dark">Maintenance</span>
+                            {% else %}
+                                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">Active</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if server.health_status == 'Healthy' %}
+                                <span class="badge badge-healthy"><i class="health-dot dot-healthy"></i>Healthy</span>
+                            {% elif server.health_status == 'Warning' %}
+                                <span class="badge badge-warning"><i class="health-dot dot-warning"></i>Warning</span>
+                            {% elif server.health_status == 'Critical' %}
+                                <span class="badge badge-critical"><i class="health-dot dot-critical"></i>Critical</span>
+                            {% else %}
+                                <span class="badge badge-offline"><i class="health-dot dot-offline"></i>Offline</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="small lh-sm">
+                                <div>CPU: <strong>{{ '%.1f'|format(server.last_cpu) if server.last_cpu is not none else '—' }}%</strong></div>
+                                <div>RAM: <strong>{{ '%.1f'|format(server.last_ram) if server.last_ram is not none else '—' }}%</strong></div>
+                                <div>Disk: <strong>{{ '%.1f'|format(server.last_disk) if server.last_disk is not none else '—' }}%</strong></div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="text-muted small">{{ server.last_heartbeat|time_ago }}</span>
+                        </td>
+                        <td class="text-end">
+                            <div class="d-inline-flex gap-1">
+                                <a href="{{ url_for('servers.detail', server_id=server.id) }}" class="btn btn-outline-primary btn-sm" title="View Metrics & Agent Config">
+                                    <i class="bi bi-speedometer2"></i> Inspect
+                                </a>
+                                {% if current_user.is_admin %}
+                                <a href="{{ url_for('servers.edit', server_id=server.id) }}" class="btn btn-outline-secondary btn-sm" title="Edit Server">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="bi bi-hdd-rack fs-1 d-block mb-2 text-secondary"></i>
+                            <h5>No servers found</h5>
+                            <p class="small mb-3">No server records match your current filter criteria.</p>
+                            {% if current_user.is_admin %}
+                            <a href="{{ url_for('servers.create') }}" class="btn btn-primary btn-sm">
+                                <i class="bi bi-plus-circle me-1"></i> Register Server
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

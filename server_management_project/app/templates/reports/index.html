@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+
+{% block title %}Historical Reports & Analytics - PulseGuard ITSM{% endblock %}
+{% block page_title %}Infrastructure Monitoring Reports{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Header Banner -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+        <div>
+            <h4 class="fw-bold mb-1">Historical Reports & Analytics</h4>
+            <p class="text-muted small mb-0">Audit performance metrics, alert triggers, server availability, and incident resolution times.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('reports.export_csv', type=report_type, server_id=selected_server, start_date=start_date, end_date=end_date, severity=selected_severity, status=selected_status) }}" class="btn btn-success btn-sm d-flex align-items-center gap-2 shadow-sm">
+                <i class="bi bi-file-earmark-arrow-down-fill"></i>
+                <span>Export to CSV</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Filter Form Card -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <form method="GET" action="{{ url_for('reports.index') }}" class="row g-3 align-items-end">
+                <!-- Report Type -->
+                <div class="col-md-3">
+                    <label for="type" class="form-label small fw-semibold text-secondary">Report Category</label>
+                    <select class="form-select form-select-sm" id="type" name="type" onchange="this.form.submit()">
+                        <option value="performance" {% if report_type == 'performance' %}selected{% endif %}>Server Performance (CPU, RAM, Disk)</option>
+                        <option value="alerts" {% if report_type == 'alerts' %}selected{% endif %}>Alert History & Audits</option>
+                        <option value="incidents" {% if report_type == 'incidents' %}selected{% endif %}>Incident Resolution & SLA</option>
+                        <option value="availability" {% if report_type == 'availability' %}selected{% endif %}>Server Availability & Uptime</option>
+                    </select>
+                </div>
+
+                <!-- Server Selection -->
+                <div class="col-md-3">
+                    <label for="server_id" class="form-label small fw-semibold text-secondary">Target Server</label>
+                    <select class="form-select form-select-sm" id="server_id" name="server_id">
+                        <option value="All" {% if selected_server == 'All' %}selected{% endif %}>All Monitored Servers</option>
+                        {% for s in servers %}
+                        <option value="{{ s.id }}" {% if selected_server|string == s.id|string %}selected{% endif %}>{{ s.server_name }} ({{ s.ip_address }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Start Date -->
+                <div class="col-md-2">
+                    <label for="start_date" class="form-label small fw-semibold text-secondary">Start Date</label>
+                    <input type="date" class="form-control form-control-sm" id="start_date" name="start_date" value="{{ start_date }}">
+                </div>
+
+                <!-- End Date -->
+                <div class="col-md-2">
+                    <label for="end_date" class="form-label small fw-semibold text-secondary">End Date</label>
+                    <input type="date" class="form-control form-control-sm" id="end_date" name="end_date" value="{{ end_date }}">
+                </div>
+
+                <!-- Submit & Clear -->
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Generate</button>
+                    <a href="{{ url_for('reports.index', type=report_type) }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Report Table Display -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+            <div class="fw-semibold text-dark d-flex align-items-center gap-2">
+                <i class="bi bi-table text-primary"></i>
+                <span class="text-capitalize">{{ report_type }} Records</span>
+                <span class="badge bg-secondary rounded-pill ms-2">{{ data|length }} rows</span>
+            </div>
+            <span class="text-muted small">Max 500 rows displayed. Export to CSV for full history.</span>
+        </div>
+        <div class="table-responsive">
+            {% if report_type == 'performance' %}
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Server</th>
+                        <th>CPU %</th>
+                        <th>RAM %</th>
+                        <th>RAM Used / Total</th>
+                        <th>Disk %</th>
+                        <th>Disk Used / Total</th>
+                        <th>Uptime</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in data %}
+                    <tr>
+                        <td class="font-monospace text-muted small">{{ row.recorded_at|datetime_format }}</td>
+                        <td class="fw-semibold">{{ row.server_name }}</td>
+                        <td>
+                            <span class="badge {% if row.cpu_percent >= 90 %}bg-danger{% elif row.cpu_percent >= 70 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                                {{ '%.1f'|format(row.cpu_percent) }}%
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge {% if row.ram_percent >= 90 %}bg-danger{% elif row.ram_percent >= 75 %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}">
+                                {{ '%.1f'|format(row.ram_percent) }}%
+                            </span>
+                        </td>
+                        <td class="small">{{ '%.0f'|format(row.ram_used_mb) }} / {{ '%.0f'|format(row.ram_total_mb) }} MB</td>
+                        <td>
+                            <span class="badge {% if row.disk_percent >= 95 %}bg-danger{% elif row.disk_percent >= 80 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                                {{ '%.1f'|format(row.disk_percent) }}%
+                            </span>
+                        </td>
+                        <td class="small">{{ '%.1f'|format(row.disk_used_gb) }} / {{ '%.1f'|format(row.disk_total_gb) }} GB</td>
+                        <td class="small font-monospace">{{ (row.uptime_seconds // 3600) }} hrs</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8" class="text-center py-4 text-muted">No performance records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% elif report_type == 'alerts' %}
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Alert ID</th>
+                        <th>Severity</th>
+                        <th>Server</th>
+                        <th>Metric</th>
+                        <th>Reading / Limit</th>
+                        <th>Status</th>
+                        <th>Created At</th>
+                        <th>Resolved At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in data %}
+                    <tr>
+                        <td class="font-monospace text-muted small">#{{ row.id }}</td>
+                        <td>
+                            <span class="badge {% if row.severity == 'Critical' %}badge-critical{% else %}badge-warning{% endif %}">
+                                {{ row.severity }}
+                            </span>
+                        </td>
+                        <td class="fw-semibold">{{ row.server_name }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ row.metric_type }}</span></td>
+                        <td>
+                            {% if row.current_value is not none and row.threshold_value is not none %}
+                                {{ '%.1f'|format(row.current_value) }}% / {{ '%.1f'|format(row.threshold_value) }}%
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge {% if row.status == 'Resolved' %}badge-resolved{% elif row.status == 'Acknowledged' %}bg-info text-dark{% else %}bg-danger{% endif %}">
+                                {{ row.status }}
+                            </span>
+                        </td>
+                        <td class="font-monospace text-muted small">{{ row.created_at|datetime_format }}</td>
+                        <td class="font-monospace text-muted small">{{ row.resolved_at|datetime_format if row.resolved_at else 'Active' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8" class="text-center py-4 text-muted">No alert records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% elif report_type == 'incidents' %}
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Incident #</th>
+                        <th>Server</th>
+                        <th>Priority</th>
+                        <th>Category</th>
+                        <th>Assigned Technician</th>
+                        <th>Status</th>
+                        <th>Created At</th>
+                        <th>MTTR (Duration)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in data %}
+                    <tr>
+                        <td class="fw-bold font-monospace"><a href="/incidents/{{ row.id }}" class="text-decoration-none">{{ row.incident_number }}</a></td>
+                        <td>{{ row.server_name }}</td>
+                        <td>
+                            <span class="badge {% if row.priority == 'Critical' %}bg-danger{% elif row.priority == 'High' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ row.priority }}
+                            </span>
+                        </td>
+                        <td>{{ row.category }}</td>
+                        <td>{{ row.technician_name or '<span class="text-muted">Unassigned</span>'|safe }}</td>
+                        <td>
+                            <span class="badge {% if row.status == 'Resolved' %}badge-resolved{% elif row.status == 'In Progress' %}badge-inprogress{% else %}badge-warning{% endif %}">
+                                {{ row.status }}
+                            </span>
+                        </td>
+                        <td class="font-monospace text-muted small">{{ row.created_at|datetime_format }}</td>
+                        <td>
+                            {% if row.resolution_minutes is not none %}
+                                <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle font-monospace">
+                                    {{ row.resolution_minutes }} mins
+                                </span>
+                            {% else %}
+                                <span class="text-muted small">In Progress</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8" class="text-center py-4 text-muted">No incident records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            {% elif report_type == 'availability' %}
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Server</th>
+                        <th>IP Address</th>
+                        <th>Environment</th>
+                        <th>Health Status</th>
+                        <th>Monitoring Status</th>
+                        <th>Last Heartbeat</th>
+                        <th>Offline Incidents</th>
+                        <th>Active Alerts</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in data %}
+                    <tr>
+                        <td class="fw-bold"><a href="/servers/{{ row.id }}" class="text-decoration-none text-dark">{{ row.server_name }}</a></td>
+                        <td class="font-monospace text-muted">{{ row.ip_address }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ row.environment }}</span></td>
+                        <td>
+                            {% if row.health_status == 'Healthy' %}
+                                <span class="badge badge-healthy"><i class="health-dot dot-healthy"></i>Healthy</span>
+                            {% elif row.health_status == 'Warning' %}
+                                <span class="badge badge-warning"><i class="health-dot dot-warning"></i>Warning</span>
+                            {% elif row.health_status == 'Critical' %}
+                                <span class="badge badge-critical"><i class="health-dot dot-critical"></i>Critical</span>
+                            {% else %}
+                                <span class="badge badge-offline"><i class="health-dot dot-offline"></i>Offline</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge {% if row.monitoring_status == 'Active' %}bg-success bg-opacity-10 text-success{% else %}bg-secondary{% endif %}">
+                                {{ row.monitoring_status }}
+                            </span>
+                        </td>
+                        <td class="font-monospace text-muted small">{{ row.last_heartbeat|time_ago }}</td>
+                        <td>
+                            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle">{{ row.total_offline_events }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning-subtle">{{ row.active_alerts_count }}</span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8" class="text-center py-4 text-muted">No availability records found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

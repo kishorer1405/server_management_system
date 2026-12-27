@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}Technician Workspace - PulseGuard ITSM{% endblock %}
+{% block page_title %}Technician Incident Response Board{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+        <div>
+            <h4 class="fw-bold mb-1">Welcome, {{ current_user.full_name }}</h4>
+            <p class="text-muted small mb-0">Your assigned incidents, resolution queue, and live infrastructure status.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/incidents" class="btn btn-primary btn-sm d-flex align-items-center gap-2">
+                <i class="bi bi-search"></i>
+                <span>Browse All Incidents</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Technician Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label">Assigned to Me</div>
+                    <div class="stat-value text-primary">{{ stats.total_assigned }}</div>
+                    <span class="text-muted small">Total incident load</span>
+                </div>
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-ticket-perforated"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label text-warning">Active & In Progress</div>
+                    <div class="stat-value text-warning">{{ stats.active_incidents }}</div>
+                    <span class="text-muted small">Under investigation</span>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="bi bi-hourglass-split"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label text-danger">Critical Priority</div>
+                    <div class="stat-value text-danger">{{ stats.critical_assigned }}</div>
+                    <span class="text-muted small">SLA Critical</span>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="bi bi-fire"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label text-success">Resolved by Me</div>
+                    <div class="stat-value text-success">{{ stats.resolved_incidents }}</div>
+                    <span class="text-muted small">Resolved tickets</span>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-check-circle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Assigned Incidents Queue -->
+    <div class="card mb-4">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-clipboard-pulse text-primary"></i>
+                <span>My Assigned Incidents</span>
+                <span class="badge bg-primary rounded-pill ms-2">{{ assigned_incidents|length }}</span>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Incident #</th>
+                        <th>Priority</th>
+                        <th>Affected Server</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inc in assigned_incidents %}
+                    <tr>
+                        <td class="fw-bold"><span class="badge bg-light text-primary border fs-6">{{ inc.incident_number }}</span></td>
+                        <td>
+                            <span class="badge {% if inc.priority == 'Critical' %}bg-danger{% elif inc.priority == 'High' %}bg-warning text-dark{% elif inc.priority == 'Medium' %}bg-info text-dark{% else %}bg-secondary{% endif %}">
+                                {{ inc.priority }}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">{{ inc.server_name }}</div>
+                            <small class="text-muted font-monospace">{{ inc.ip_address }}</small>
+                        </td>
+                        <td>
+                            <div class="text-truncate" style="max-width: 280px;" title="{{ inc.short_description }}">{{ inc.short_description }}</div>
+                            <small class="text-muted">{{ inc.category }}</small>
+                        </td>
+                        <td>
+                            <span class="badge {% if inc.status == 'Resolved' %}badge-resolved{% elif inc.status == 'In Progress' %}badge-inprogress{% elif inc.status == 'On Hold' %}bg-secondary{% else %}badge-warning{% endif %}">
+                                {{ inc.status }}
+                            </span>
+                        </td>
+                        <td class="text-muted small">{{ inc.created_at|time_ago }}</td>
+                        <td class="text-end">
+                            <a href="/incidents/{{ inc.id }}" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-search"></i>
+                                <span>Investigate</span>
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            <i class="bi bi-check-circle-fill text-success fs-2 d-block mb-2"></i>
+                            Your assigned incident queue is clear! Great job.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Infrastructure Quick Status -->
+    <div class="card">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-hdd-network text-secondary"></i>
+                <span>Monitored Linux Servers Health Check</span>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Server Name</th>
+                        <th>IP Address</th>
+                        <th>Environment</th>
+                        <th>Health Status</th>
+                        <th>CPU / RAM / Disk</th>
+                        <th>Last Heartbeat</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for server in servers %}
+                    <tr>
+                        <td class="fw-semibold">{{ server.server_name }}</td>
+                        <td class="font-monospace">{{ server.ip_address }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ server.environment }}</span></td>
+                        <td>
+                            {% if server.health_status == 'Healthy' %}
+                                <span class="badge badge-healthy"><i class="health-dot dot-healthy"></i>Healthy</span>
+                            {% elif server.health_status == 'Warning' %}
+                                <span class="badge badge-warning"><i class="health-dot dot-warning"></i>Warning</span>
+                            {% elif server.health_status == 'Critical' %}
+                                <span class="badge badge-critical"><i class="health-dot dot-critical"></i>Critical</span>
+                            {% else %}
+                                <span class="badge badge-offline"><i class="health-dot dot-offline"></i>Offline</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="small">
+                                <span>CPU: <strong>{{ '%.1f'|format(server.last_cpu) if server.last_cpu is not none else 'N/A' }}%</strong></span> |
+                                <span>RAM: <strong>{{ '%.1f'|format(server.last_ram) if server.last_ram is not none else 'N/A' }}%</strong></span> |
+                                <span>Disk: <strong>{{ '%.1f'|format(server.last_disk) if server.last_disk is not none else 'N/A' }}%</strong></span>
+                            </div>
+                        </td>
+                        <td class="text-muted small">{{ server.last_heartbeat|time_ago }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

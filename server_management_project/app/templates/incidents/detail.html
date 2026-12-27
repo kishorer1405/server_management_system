@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+
+{% block title %}{{ incident.incident_number }} - Incident Investigation{% endblock %}
+{% block page_title %}{{ incident.incident_number }} Investigation Workbench{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Header Banner -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="fs-4 font-monospace fw-bold text-primary">{{ incident.incident_number }}</span>
+                    {% if incident.priority == 'Critical' %}
+                        <span class="badge bg-danger fs-6"><i class="bi bi-fire me-1"></i>Critical Priority</span>
+                    {% elif incident.priority == 'High' %}
+                        <span class="badge bg-warning text-dark fs-6"><i class="bi bi-exclamation-triangle-fill me-1"></i>High Priority</span>
+                    {% elif incident.priority == 'Medium' %}
+                        <span class="badge bg-info text-dark fs-6">Medium Priority</span>
+                    {% else %}
+                        <span class="badge bg-secondary fs-6">Low Priority</span>
+                    {% endif %}
+
+                    {% if incident.status == 'New' %}
+                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle fs-6">New</span>
+                    {% elif incident.status == 'Assigned' %}
+                        <span class="badge bg-info bg-opacity-10 text-primary border border-info-subtle fs-6">Assigned</span>
+                    {% elif incident.status == 'In Progress' %}
+                        <span class="badge badge-inprogress fs-6"><i class="bi bi-hourglass-split me-1"></i>In Progress</span>
+                    {% elif incident.status == 'On Hold' %}
+                        <span class="badge bg-secondary fs-6">On Hold</span>
+                    {% elif incident.status == 'Resolved' %}
+                        <span class="badge badge-resolved fs-6"><i class="bi bi-check-all me-1"></i>Resolved</span>
+                    {% else %}
+                        <span class="badge bg-dark fs-6">Closed</span>
+                    {% endif %}
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="d-flex flex-wrap gap-2">
+                    <!-- Status Dropdown -->
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-flag me-1"></i> Status: {{ incident.status }}
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                            {% for st in ['New', 'Assigned', 'In Progress', 'On Hold'] %}
+                            <li>
+                                <form method="POST" action="{{ url_for('incidents.update_status', incident_id=incident.id) }}">
+                                    <input type="hidden" name="status" value="{{ st }}">
+                                    <button type="submit" class="dropdown-item {% if incident.status == st %}active{% endif %}">
+                                        Mark as {{ st }}
+                                    </button>
+                                </form>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <!-- Assign / Self-Assign -->
+                    {% if current_user.is_admin %}
+                    <button class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#assignModal">
+                        <i class="bi bi-person-plus"></i> Reassign
+                    </button>
+                    {% elif current_user.is_technician and incident.assigned_to != current_user.id %}
+                    <form method="POST" action="{{ url_for('incidents.assign', incident_id=incident.id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1">
+                            <i class="bi bi-hand-index-thumb"></i> Accept / Self-Assign
+                        </button>
+                    </form>
+                    {% endif %}
+
+                    <!-- ServiceNow Sync Button -->
+                    <form method="POST" action="{{ url_for('incidents.sync_servicenow', incident_id=incident.id) }}" class="d-inline">
+                        <button type="submit" class="btn btn-outline-dark btn-sm d-flex align-items-center gap-1" title="Synchronize ticket with ServiceNow Incident Management">
+                            <i class="bi bi-cloud-arrow-up"></i>
+                            <span>{{ 'Sync SNOW' if not incident.external_reference_id else 'Re-Sync SNOW' }}</span>
+                        </button>
+                    </form>
+
+                    <!-- Resolve Button -->
+                    {% if incident.status != 'Resolved' and incident.status != 'Closed' %}
+                    <button class="btn btn-success btn-sm d-flex align-items-center gap-1 fw-semibold" data-bs-toggle="modal" data-bs-target="#resolveModal">
+                        <i class="bi bi-check-circle-fill"></i> Resolve Incident
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <h5 class="fw-bold text-dark mb-1">{{ incident.short_description }}</h5>
+                <div class="text-muted small">
+                    <span>Category: <strong>{{ incident.category }}</strong></span> &bull;
+                    <span>Affected Server: <a href="{{ url_for('servers.detail', server_id=incident.server_id) }}" class="text-decoration-none fw-semibold">{{ incident.server_name }} ({{ incident.ip_address }})</a></span> &bull;
+                    <span>Created: {{ incident.created_at|datetime_format }} ({{ incident.created_at|time_ago }})</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Two-Column Workbench Layout -->
+    <div class="row g-4">
+        <!-- Main Column (Investigation, Live Metrics & Notes) -->
+        <div class="col-lg-8">
+            <!-- 1. Live Affected Server Health Snapshot -->
+            {% if server %}
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-hdd-network-fill text-primary"></i>
+                        <span>Live Target Server Telemetry</span>
+                    </div>
+                    <span class="badge {% if server.health_status == 'Healthy' %}badge-healthy{% elif server.health_status == 'Warning' %}badge-warning{% elif server.health_status == 'Critical' %}badge-critical{% else %}badge-offline{% endif %}">
+                        {{ server.health_status }}
+                    </span>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-3">
+                        <!-- CPU -->
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded-3 border text-center">
+                                <span class="text-muted small fw-semibold text-uppercase">CPU Usage</span>
+                                <div class="fs-3 fw-bold mt-1 mb-1">
+                                    {{ '%.1f'|format(latest_metric.cpu_percent) if latest_metric else 'N/A' }}%
+                                </div>
+                                <div class="progress progress-sm">
+                                    <div class="progress-bar {% if latest_metric and latest_metric.cpu_percent >= 90 %}bg-danger{% elif latest_metric and latest_metric.cpu_percent >= 70 %}bg-warning{% else %}bg-primary{% endif %}" 
+                                         style="width: {{ latest_metric.cpu_percent if latest_metric else 0 }}%;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- RAM -->
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded-3 border text-center">
+                                <span class="text-muted small fw-semibold text-uppercase">RAM Usage</span>
+                                <div class="fs-3 fw-bold mt-1 mb-1">
+                                    {{ '%.1f'|format(latest_metric.ram_percent) if latest_metric else 'N/A' }}%
+                                </div>
+                                <div class="progress progress-sm">
+                                    <div class="progress-bar {% if latest_metric and latest_metric.ram_percent >= 90 %}bg-danger{% elif latest_metric and latest_metric.ram_percent >= 75 %}bg-warning{% else %}bg-info{% endif %}" 
+                                         style="width: {{ latest_metric.ram_percent if latest_metric else 0 }}%;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Disk -->
+                        <div class="col-md-4">
+                            <div class="p-3 bg-light rounded-3 border text-center">
+                                <span class="text-muted small fw-semibold text-uppercase">Disk Storage</span>
+                                <div class="fs-3 fw-bold mt-1 mb-1">
+                                    {{ '%.1f'|format(latest_metric.disk_percent) if latest_metric else 'N/A' }}%
+                                </div>
+                                <div class="progress progress-sm">
+                                    <div class="progress-bar {% if latest_metric and latest_metric.disk_percent >= 95 %}bg-danger{% elif latest_metric and latest_metric.disk_percent >= 80 %}bg-warning{% else %}bg-success{% endif %}" 
+                                         style="width: {{ latest_metric.disk_percent if latest_metric else 0 }}%;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top small text-muted">
+                        <span>Environment: <strong>{{ server.environment }}</strong> &bull; Host: <strong>{{ server.ip_address }}</strong></span>
+                        <a href="{{ url_for('servers.detail', server_id=server.id) }}" class="text-decoration-none">Inspect Full Server History &rarr;</a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- 2. Detailed Technical Description Card -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-file-text-fill text-primary me-2"></i>Incident Problem Statement & Diagnostics</h6>
+                </div>
+                <div class="card-body p-4">
+                    <pre class="bg-light p-3 rounded-3 border text-dark font-monospace small mb-0" style="white-space: pre-wrap;">{{ incident.detailed_description }}</pre>
+                </div>
+            </div>
+
+            <!-- 3. Resolution Details Card (if resolved) -->
+            {% if incident.status == 'Resolved' or incident.status == 'Closed' %}
+            <div class="card border-0 shadow-sm mb-4 border-start border-success border-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold text-success d-flex align-items-center gap-2">
+                        <i class="bi bi-shield-check fs-5"></i>
+                        <span>Root Cause & Resolution Details</span>
+                    </div>
+                    <span class="text-muted small">Resolved: {{ incident.resolved_at|datetime_format }}</span>
+                </div>
+                <div class="card-body p-4">
+                    <p class="mb-0 text-dark" style="white-space: pre-wrap;">{{ incident.resolution_notes }}</p>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- 4. Investigation Work Notes & Activity Feed -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-chat-left-text-fill text-primary"></i>
+                        <span>Work Notes & Activity History</span>
+                        <span class="badge bg-secondary rounded-pill ms-2">{{ notes|length }}</span>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    <!-- Add Note Form -->
+                    <form method="POST" action="{{ url_for('incidents.add_note', incident_id=incident.id) }}" class="mb-4">
+                        <div class="mb-3">
+                            <label for="note_text" class="form-label small fw-semibold text-secondary">Add Investigation Work Note</label>
+                            <textarea class="form-control" id="note_text" name="note_text" rows="3" required placeholder="Log diagnostic steps taken, commands executed, or findings..."></textarea>
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">
+                                <i class="bi bi-send me-1"></i> Post Note
+                            </button>
+                        </div>
+                    </form>
+
+                    <hr class="my-4">
+
+                    <!-- Notes Timeline Feed -->
+                    <div class="timeline">
+                        {% for note in notes %}
+                        <div class="d-flex gap-3 mb-4">
+                            <div class="user-avatar-circle flex-shrink-0">
+                                {{ note.user_full_name[:2].upper() }}
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="p-3 rounded-3 bg-light border">
+                                    <div class="d-flex align-items-center justify-content-between mb-1">
+                                        <div class="fw-bold small text-dark">
+                                            {{ note.user_full_name }}
+                                            <span class="badge {% if note.user_role == 'ADMIN' %}bg-primary{% else %}bg-info text-dark{% endif %} ms-1" style="font-size: 0.65rem;">
+                                                {{ note.user_role }}
+                                            </span>
+                                            <span class="badge {% if note.note_type == 'Resolution' %}bg-success{% elif note.note_type == 'Status Change' %}bg-warning text-dark{% else %}bg-secondary{% endif %} ms-1" style="font-size: 0.65rem;">
+                                                {{ note.note_type }}
+                                            </span>
+                                        </div>
+                                        <span class="text-muted small">{{ note.created_at|time_ago }}</span>
+                                    </div>
+                                    <div class="small text-dark mt-2" style="white-space: pre-wrap;">{{ note.note }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-chat-square-dots fs-3 d-block mb-1"></i>
+                            No work notes logged yet.
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column (Incident Meta Details) -->
+        <div class="col-lg-4">
+            <!-- Incident Details Card -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-info-circle-fill text-primary me-2"></i>Incident Metadata</h6>
+                </div>
+                <div class="card-body p-4">
+                    <ul class="list-unstyled mb-0 small">
+                        <li class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Incident Number:</span>
+                            <span class="font-monospace fw-bold">{{ incident.incident_number }}</span>
+                        </li>
+                        <li class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Assigned Technician:</span>
+                            <span class="fw-semibold">{{ incident.technician_name or '<span class="text-danger">Unassigned</span>'|safe }}</span>
+                        </li>
+                        <li class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Priority:</span>
+                            <span class="fw-bold {% if incident.priority == 'Critical' %}text-danger{% elif incident.priority == 'High' %}text-warning{% else %}text-primary{% endif %}">
+                                {{ incident.priority }}
+                            </span>
+                        </li>
+                        <li class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Status:</span>
+                            <span class="fw-semibold">{{ incident.status }}</span>
+                        </li>
+                        <li class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Category:</span>
+                            <span>{{ incident.category }}</span>
+                        </li>
+                        <li class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Related Alert ID:</span>
+                            {% if incident.alert_id %}
+                                <a href="/alerts" class="text-decoration-none">#{{ incident.alert_id }}</a>
+                            {% else %}
+                                <span class="text-muted">N/A</span>
+                            {% endif %}
+                        </li>
+                        <li class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">External Ref (ServiceNow):</span>
+                            {% if incident.external_reference_id %}
+                                <span class="badge bg-dark font-monospace"><i class="bi bi-cloud-check text-success me-1"></i>{{ incident.external_reference_id }}</span>
+                            {% else %}
+                                <span class="text-muted">Not Synced</span>
+                            {% endif %}
+                        </li>
+                        <li class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Created Timestamp:</span>
+                            <span>{{ incident.created_at|datetime_format }}</span>
+                        </li>
+                        <li class="d-flex justify-content-between py-2">
+                            <span class="text-muted">Last Activity:</span>
+                            <span>{{ incident.updated_at|time_ago }}</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Assign Technician (Admin) -->
+<div class="modal fade" id="assignModal" tabindex="-1" aria-labelledby="assignModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="assignModalLabel"><i class="bi bi-person-check text-primary me-2"></i>Assign Incident to Technician</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('incidents.assign', incident_id=incident.id) }}">
+                <div class="modal-body p-4">
+                    <label for="technician_id" class="form-label small fw-semibold text-secondary">Select Infrastructure Technician</label>
+                    <select class="form-select" id="technician_id" name="technician_id" required>
+                        <option value="">-- Choose Technician --</option>
+                        {% for tech in technicians %}
+                        <option value="{{ tech.id }}" {% if incident.assigned_to == tech.id %}selected{% endif %}>
+                            {{ tech.full_name }} (@{{ tech.username }}) - {{ tech.email }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold">Assign Ticket</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Resolve Incident -->
+<div class="modal fade" id="resolveModal" tabindex="-1" aria-labelledby="resolveModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold" id="resolveModalLabel"><i class="bi bi-check-circle-fill me-2"></i>Resolve Incident {{ incident.incident_number }}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('incidents.resolve', incident_id=incident.id) }}">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label for="resolution_notes" class="form-label small fw-semibold text-secondary">Root Cause & Resolution Details <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="resolution_notes" name="resolution_notes" rows="4" required placeholder="Explain how the incident was diagnosed and remediated (e.g. killed runaway process, cleared temporary log partitions, restarted service, resized disk)..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success px-4 fw-semibold">Confirm Resolution</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

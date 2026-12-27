@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In - PulseGuard ITSM{% endblock %}
+
+{% block unauth_content %}
+<div class="min-vh-100 d-flex align-items-center justify-content-center py-5" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);">
+    <div class="container" style="max-width: 440px;">
+        <!-- Header Branding -->
+        <div class="text-center mb-4 text-white">
+            <div class="d-inline-flex align-items-center justify-content-center bg-primary rounded-circle p-3 mb-3 shadow">
+                <i class="bi bi-shield-check fs-1 text-white"></i>
+            </div>
+            <h2 class="fw-bold tracking-tight mb-1">PulseGuard ITSM</h2>
+            <p class="text-white-50 small mb-0">Server Health Monitoring & Incident Automation</p>
+        </div>
+
+        <!-- Login Card -->
+        <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
+            <div class="card-body p-4 p-md-5 bg-white">
+                <h4 class="fw-bold text-dark mb-1">Authentication</h4>
+                <p class="text-muted small mb-4">Please log in with your administrative or technician credentials.</p>
+
+                <!-- Flashes -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }} alert-dismissible fade show small py-2" role="alert">
+                                {{ message }}
+                                <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}">
+                    <div class="mb-3">
+                        <label for="identifier" class="form-label small fw-semibold text-secondary">Username or Email</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-person"></i></span>
+                            <input type="text" class="form-control border-start-0 ps-0" id="identifier" name="identifier" required placeholder="admin or tech_alex">
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="password" class="form-label small fw-semibold text-secondary">Password</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light text-muted border-end-0"><i class="bi bi-lock"></i></span>
+                            <input type="password" class="form-control border-start-0 ps-0" id="password" name="password" required placeholder="••••••••">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm d-flex align-items-center justify-content-center gap-2">
+                        <i class="bi bi-box-arrow-in-right"></i>
+                        <span>Sign In to Console</span>
+                    </button>
+                </form>
+
+                <!-- Quick Test Credentials Buttons -->
+                <div class="mt-4 pt-3 border-top">
+                    <p class="text-muted small text-center mb-2 fw-semibold">Quick Credential Fill (Demo):</p>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-primary btn-sm w-50" onclick="fillCreds('admin', 'Admin@123')">
+                            <i class="bi bi-person-fill-gear me-1"></i> Admin
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm w-50" onclick="fillCreds('tech_alex', 'Tech@123')">
+                            <i class="bi bi-tools me-1"></i> Technician
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-light text-center py-3 border-top small text-muted">
+                <i class="bi bi-lock-fill text-success me-1"></i> Role-Based Access Control (RBAC) Protected
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function fillCreds(user, pass) {
+    document.getElementById('identifier').value = user;
+    document.getElementById('password').value = pass;
+}
+</script>
+{% endblock %}

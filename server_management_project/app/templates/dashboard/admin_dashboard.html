@@ -1,0 +1,386 @@
+{% extends "base.html" %}
+
+{% block title %}Administrator Dashboard - PulseGuard ITSM{% endblock %}
+{% block page_title %}ITSM Infrastructure Health Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+    <!-- Top Action Banner -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+        <div>
+            <h4 class="fw-bold mb-1">Infrastructure Overview & Real-Time Telemetry</h4>
+            <p class="text-muted small mb-0">Live health monitoring, automatic alert deduplication, and automated incident conversion.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/servers/create" class="btn btn-primary btn-sm d-flex align-items-center gap-2 shadow-sm">
+                <i class="bi bi-plus-circle-fill"></i>
+                <span>Register Server</span>
+            </a>
+            <a href="/thresholds" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2">
+                <i class="bi bi-sliders"></i>
+                <span>Thresholds</span>
+            </a>
+            <a href="/reports" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2">
+                <i class="bi bi-file-earmark-bar-graph"></i>
+                <span>Reports</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- 7 Summary Metric Cards (Wired for Real-Time Polling) -->
+    <div class="row g-3 mb-4">
+        <!-- 1. Total Servers -->
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label">Total Servers</div>
+                    <div class="stat-value" id="stat-total-servers">{{ stats.total_servers }}</div>
+                    <span class="text-muted small">Registered instances</span>
+                </div>
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-hdd-network"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Online Servers -->
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label text-success">Online & Healthy</div>
+                    <div class="stat-value text-success" id="stat-online-servers">{{ stats.online_servers }}</div>
+                    <span class="text-muted small">Active heartbeats</span>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-check2-circle"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Offline Servers -->
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label text-danger">Offline / Missing</div>
+                    <div class="stat-value text-danger" id="stat-offline-servers">{{ stats.offline_servers }}</div>
+                    <span class="text-muted small">Heartbeat timed out</span>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="bi bi-x-octagon"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Warning Alerts -->
+        <div class="col-xl-3 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label text-warning">Warning Alerts</div>
+                    <div class="stat-value text-warning" id="stat-warning-alerts">{{ stats.warning_alerts }}</div>
+                    <span class="text-muted small">Active threshold warnings</span>
+                </div>
+                <div class="stat-icon bg-warning bg-opacity-10 text-warning">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Critical Alerts -->
+        <div class="col-xl-4 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label text-danger">Critical Alerts</div>
+                    <div class="stat-value text-danger" id="stat-critical-alerts">{{ stats.critical_alerts }}</div>
+                    <span class="text-muted small">Requires immediate remediation</span>
+                </div>
+                <div class="stat-icon bg-danger bg-opacity-10 text-danger">
+                    <i class="bi bi-bell-fill"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Open Incidents -->
+        <div class="col-xl-4 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label text-primary">Open Incidents</div>
+                    <div class="stat-value text-primary" id="stat-open-incidents">{{ stats.open_incidents }}</div>
+                    <span class="text-muted small">Assigned & In Progress</span>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-ticket-detailed"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- 7. Resolved Incidents -->
+        <div class="col-xl-4 col-md-6 col-sm-6">
+            <div class="stat-card d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-label text-success">Resolved Incidents</div>
+                    <div class="stat-value text-success" id="stat-resolved-incidents">{{ stats.resolved_incidents }}</div>
+                    <span class="text-muted small">Closed successfully</span>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-shield-fill-check"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart.js Section -->
+    <div class="row g-4 mb-4">
+        <!-- Timeseries Metrics Trend (CPU & RAM) -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-graph-up text-primary"></i>
+                        <span>Average Infrastructure Metrics Over Time</span>
+                    </div>
+                    <span class="badge bg-light text-secondary border">Real-Time</span>
+                </div>
+                <div class="card-body p-3">
+                    <div style="height: 260px;">
+                        <canvas id="metricsTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Server Health Distribution -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-pie-chart-fill text-success"></i>
+                        <span>Server Health Distribution</span>
+                    </div>
+                </div>
+                <div class="card-body p-3 d-flex align-items-center justify-content-center">
+                    <div style="height: 260px; width: 100%;">
+                        <canvas id="healthDistChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alert Severity Distribution -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-bell-fill text-warning"></i>
+                        <span>Active Alerts by Severity</span>
+                    </div>
+                </div>
+                <div class="card-body p-3 d-flex align-items-center justify-content-center">
+                    <div style="height: 220px; width: 100%;">
+                        <canvas id="alertDistChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Incidents by Status -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="fw-semibold text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-bar-chart-fill text-info"></i>
+                        <span>Incidents by Status</span>
+                    </div>
+                </div>
+                <div class="card-body p-3">
+                    <div style="height: 220px; width: 100%;">
+                        <canvas id="incidentStatusChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Registered Servers Health Table -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-hdd-stack text-primary"></i>
+                <span class="fw-semibold">Monitored Linux Servers</span>
+                <span class="badge bg-secondary rounded-pill ms-2">{{ servers|length }}</span>
+            </div>
+            <a href="/servers" class="btn btn-sm btn-link text-decoration-none">View All Servers &rarr;</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Server Name</th>
+                        <th>IP Address</th>
+                        <th>Environment</th>
+                        <th>OS Version</th>
+                        <th>Health Status</th>
+                        <th>CPU / RAM / Disk</th>
+                        <th>Last Heartbeat</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for server in servers %}
+                    <tr>
+                        <td>
+                            <div class="fw-bold"><a href="/servers/{{ server.id }}" class="text-decoration-none text-dark">{{ server.server_name }}</a></div>
+                            <div class="text-muted small font-monospace" style="font-size: 0.75rem;">Token: {{ server.agent_token[:10] }}...</div>
+                        </td>
+                        <td><span class="font-monospace">{{ server.ip_address }}</span></td>
+                        <td>
+                            <span class="badge {% if server.environment == 'Production' %}bg-primary{% elif server.environment == 'Testing' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                {{ server.environment }}
+                            </span>
+                        </td>
+                        <td>{{ server.os }}</td>
+                        <td>
+                            {% if server.health_status == 'Healthy' %}
+                                <span class="badge badge-healthy"><i class="health-dot dot-healthy"></i>Healthy</span>
+                            {% elif server.health_status == 'Warning' %}
+                                <span class="badge badge-warning"><i class="health-dot dot-warning"></i>Warning</span>
+                            {% elif server.health_status == 'Critical' %}
+                                <span class="badge badge-critical"><i class="health-dot dot-critical"></i>Critical</span>
+                            {% else %}
+                                <span class="badge badge-offline"><i class="health-dot dot-offline"></i>Offline</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="small">
+                                <span>CPU: <strong>{{ '%.1f'|format(server.last_cpu) if server.last_cpu is not none else 'N/A' }}%</strong></span> |
+                                <span>RAM: <strong>{{ '%.1f'|format(server.last_ram) if server.last_ram is not none else 'N/A' }}%</strong></span> |
+                                <span>Disk: <strong>{{ '%.1f'|format(server.last_disk) if server.last_disk is not none else 'N/A' }}%</strong></span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="text-muted small">{{ server.last_heartbeat|time_ago }}</span>
+                        </td>
+                        <td class="text-end">
+                            <a href="/servers/{{ server.id }}" class="btn btn-outline-primary btn-sm">Inspect</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                            No servers registered yet. Click "Register Server" to get started.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Bottom Row: Recent Alerts and Recent Incidents -->
+    <div class="row g-4">
+        <!-- Recent Alerts Card -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-bell text-warning"></i>
+                        <span class="fw-semibold">Recent Active Alerts</span>
+                    </div>
+                    <a href="/alerts" class="btn btn-sm btn-link text-decoration-none">All Alerts &rarr;</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Severity</th>
+                                <th>Server</th>
+                                <th>Metric</th>
+                                <th>Status</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for alert in recent_alerts %}
+                            <tr>
+                                <td>
+                                    <span class="badge {% if alert.severity == 'Critical' %}badge-critical{% else %}badge-warning{% endif %}">
+                                        {{ alert.severity }}
+                                    </span>
+                                </td>
+                                <td class="fw-medium">{{ alert.server_name }}</td>
+                                <td>{{ alert.metric_type }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ alert.status }}</span></td>
+                                <td class="text-muted small">{{ alert.created_at|time_ago }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    <i class="bi bi-shield-check text-success fs-3 d-block mb-1"></i>
+                                    No active alerts. All systems operational.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Incidents Card -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-ticket-detailed text-primary"></i>
+                        <span class="fw-semibold">Recent Incidents</span>
+                    </div>
+                    <a href="/incidents" class="btn btn-sm btn-link text-decoration-none">All Incidents &rarr;</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Incident #</th>
+                                <th>Server</th>
+                                <th>Priority</th>
+                                <th>Assigned To</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for inc in recent_incidents %}
+                            <tr>
+                                <td class="fw-bold"><a href="/incidents/{{ inc.id }}" class="text-decoration-none">{{ inc.incident_number }}</a></td>
+                                <td>{{ inc.server_name }}</td>
+                                <td>
+                                    <span class="badge {% if inc.priority == 'Critical' %}bg-danger{% elif inc.priority == 'High' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                        {{ inc.priority }}
+                                    </span>
+                                </td>
+                                <td>{{ inc.technician_name or '<span class="text-muted">Unassigned</span>'|safe }}</td>
+                                <td>
+                                    <span class="badge {% if inc.status == 'Resolved' %}badge-resolved{% elif inc.status == 'In Progress' %}badge-inprogress{% else %}badge-warning{% endif %}">
+                                        {{ inc.status }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    <i class="bi bi-check-circle text-success fs-3 d-block mb-1"></i>
+                                    No open incidents.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
